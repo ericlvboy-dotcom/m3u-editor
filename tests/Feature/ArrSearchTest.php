@@ -1183,7 +1183,7 @@ it('loadDiscover is a no-op when TMDB is not configured', function () {
 
     Http::fake();
 
-    $component = Livewire::test(ArrDiscover::class);
+    $component = Livewire::test(ArrDiscover::class, ['lazy' => false]);
 
     expect($component->get('trendingItems'))->toBeEmpty();
 });
@@ -1200,7 +1200,7 @@ it('toggleBrowseGenre loads discover results filtered by genre', function () {
     app()->bind(TmdbService::class, function () use ($genreResults) {
         $mock = Mockery::mock(TmdbService::class)->makePartial();
         $mock->shouldReceive('isConfigured')->andReturn(true);
-        $mock->shouldReceive('getWatchProviders')->andReturn([]);
+        $mock->shouldReceive('getTrending', 'getPopularMovies', 'getPopularTv', 'getUpcomingMovies', 'getMovieGenres', 'getTvGenres', 'getWatchProviders')->andReturn([]);
         $mock->shouldReceive('discoverMovies')
             ->with(Mockery::on(fn ($p) => ($p['with_genres'] ?? null) === '28'))
             ->andReturn(['results' => $genreResults, 'total_pages' => 1]);
@@ -1213,7 +1213,7 @@ it('toggleBrowseGenre loads discover results filtered by genre', function () {
         '*/api/v3/movie*' => Http::response([], 200),
     ]);
 
-    $component = Livewire::test(ArrDiscover::class)
+    $component = Livewire::test(ArrDiscover::class, ['lazy' => false])
         ->call('toggleBrowseGenre', 28, 'movie');
 
     expect($component->get('browseGenreIds'))->toBe([28]);
@@ -1231,7 +1231,7 @@ it('toggleBrowseGenre supports multiple genres with OR logic', function () {
     app()->bind(TmdbService::class, function () use (&$capturedParams) {
         $mock = Mockery::mock(TmdbService::class)->makePartial();
         $mock->shouldReceive('isConfigured')->andReturn(true);
-        $mock->shouldReceive('getWatchProviders')->andReturn([]);
+        $mock->shouldReceive('getTrending', 'getPopularMovies', 'getPopularTv', 'getUpcomingMovies', 'getMovieGenres', 'getTvGenres', 'getWatchProviders')->andReturn([]);
         $mock->shouldReceive('discoverMovies')
             ->andReturnUsing(function ($params) use (&$capturedParams) {
                 $capturedParams = $params;
@@ -1244,7 +1244,7 @@ it('toggleBrowseGenre supports multiple genres with OR logic', function () {
 
     Http::fake(['*/api/v3/movie*' => Http::response([], 200)]);
 
-    $component = Livewire::test(ArrDiscover::class)
+    $component = Livewire::test(ArrDiscover::class, ['lazy' => false])
         ->call('toggleBrowseGenre', 28, 'movie')
         ->call('toggleBrowseGenre', 12, 'movie');
 
@@ -1258,7 +1258,7 @@ it('toggleBrowseGenre deselects a genre and clears when none remain', function (
     app()->bind(TmdbService::class, function () {
         $mock = Mockery::mock(TmdbService::class)->makePartial();
         $mock->shouldReceive('isConfigured')->andReturn(true);
-        $mock->shouldReceive('getWatchProviders')->andReturn([]);
+        $mock->shouldReceive('getTrending', 'getPopularMovies', 'getPopularTv', 'getUpcomingMovies', 'getMovieGenres', 'getTvGenres', 'getWatchProviders')->andReturn([]);
         $mock->shouldReceive('discoverMovies')->andReturn(['results' => [], 'total_pages' => 1]);
 
         return $mock;
@@ -1266,7 +1266,7 @@ it('toggleBrowseGenre deselects a genre and clears when none remain', function (
 
     Http::fake(['*/api/v3/movie*' => Http::response([], 200)]);
 
-    $component = Livewire::test(ArrDiscover::class)
+    $component = Livewire::test(ArrDiscover::class, ['lazy' => false])
         ->call('toggleBrowseGenre', 28, 'movie')
         ->call('toggleBrowseGenre', 28, 'movie'); // deselect
 
@@ -1278,7 +1278,7 @@ it('toggleBrowseGenre deselects a genre and clears when none remain', function (
 it('clearBrowse resets genre browse state', function () {
     Http::fake();
 
-    Livewire::test(ArrDiscover::class)
+    Livewire::test(ArrDiscover::class, ['lazy' => false])
         ->set('browseGenreIds', [28])
         ->set('browseGenreType', 'movie')
         ->set('browseResults', [['tmdb_id' => 1, 'title' => 'Test', 'media_type' => 'movie', 'year' => null, 'overview' => null, 'poster_url' => null, 'backdrop_url' => null, 'vote_average' => null, 'genre_ids' => []]])
