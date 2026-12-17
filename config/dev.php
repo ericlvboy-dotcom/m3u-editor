@@ -6,7 +6,7 @@ return [
     'dev_version' => '0.14.6-dev',
     'experimental_version' => '0.14.6-exp',
     'repo' => 'ericlvboy-dotcom/m3u-editor',
-    'update_branch' => 'rebuild/clean-upstream-20261124',
+    'update_branch' => 'master',
     'docs_url' => 'https://m3ue.sparkison.dev',
     'donate' => 'https://buymeacoffee.com/shparkison',
     'discord_url' => 'https://discord.gg/rS3abJ5dz7',

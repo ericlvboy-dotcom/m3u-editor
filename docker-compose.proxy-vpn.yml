@@ -29,7 +29,7 @@
 
 services:
   m3u-editor:
-    image: sparkison/m3u-editor:${IMAGE_TAG:-latest}
+    image: ghcr.io/ericlvboy-dotcom/m3u-editor:${IMAGE_TAG:-latest}
     container_name: m3u-editor
     # CRITICAL: Use Gluetun's network stack
     # This routes all m3u-editor traffic through the VPN

@@ -8,7 +8,7 @@ it('checks the editor fork for updates and ignores the old upstream version cach
     Cache::put('app.remoteVersion', '99.0.0');
     Http::preventStrayRequests();
     Http::fake([
-        'https://raw.githubusercontent.com/ericlvboy-dotcom/m3u-editor/refs/heads/rebuild/clean-upstream-20261124/config/dev.php' => Http::response("'version' => '0.14.7',"),
+        'https://raw.githubusercontent.com/ericlvboy-dotcom/m3u-editor/refs/heads/master/config/dev.php' => Http::response("'version' => '0.14.7',"),
     ]);
 
     expect(VersionServiceProvider::getRemoteVersion())->toBe('0.14.7');
