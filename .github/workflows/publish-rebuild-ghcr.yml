@@ -2,7 +2,7 @@ name: Validate and publish playlist rebuild
 
 on:
   push:
-    branches: [rebuild/clean-upstream-20261124]
+    branches: [rebuild/independent-merges-20261217]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   validate:
-    if: github.ref == 'refs/heads/rebuild/clean-upstream-20261124'
+    if: github.ref == 'refs/heads/rebuild/independent-merges-20261217'
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ github.sha }}
@@ -37,7 +37,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           echo "name=ghcr.io/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-          echo "tag=rebuild-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "tag=multi-merge-${GITHUB_SHA:0:8}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Build and publish
         id: build
@@ -47,6 +47,7 @@ jobs:
           push: true
           tags: ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
           build-args: |
+            M3U_PROXY_COMMIT=65c318a100b1c0eb5adaf7b748db2cc5372df9bc
             GIT_BRANCH=${{ github.ref_name }}
             GIT_COMMIT=${{ github.sha }}
             GIT_TAG=${{ steps.image.outputs.tag }}
@@ -61,3 +62,34 @@ jobs:
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           docker buildx imagetools inspect "$IMAGE:$TAG" | grep -Eq "^Digest:[[:space:]]+$DIGEST$"
           printf 'Published `%s:%s`\n\nDigest-pinned image `%s@%s`\n' "$IMAGE" "$TAG" "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check both architectures and start the AMD64 image
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          ref="$IMAGE@$DIGEST"
+          docker buildx imagetools inspect "$ref" --raw | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture]
+            | contains(["amd64", "arm64"])'
+          export PG_PASSWORD="$(openssl rand -hex 24)"
+          export DB_PASSWORD="$PG_PASSWORD"
+          export M3U_PROXY_TOKEN="$(openssl rand -hex 24)"
+          id=$(docker run -d --platform linux/amd64 \
+            -v /var/www/config -v /var/lib/postgresql/data \
+            -e ENABLE_POSTGRES=true -e PG_USER=m3ue -e PG_DATABASE=m3ue -e PG_PASSWORD \
+            -e DB_CONNECTION=pgsql -e DB_HOST=127.0.0.1 -e DB_PORT=5432 \
+            -e DB_DATABASE=m3ue -e DB_USERNAME=m3ue -e DB_PASSWORD -e M3U_PROXY_TOKEN "$ref")
+          trap 'docker rm -fv "$id" >/dev/null' EXIT
+          for attempt in {1..60}; do
+            if docker exec "$id" curl -fsS --max-time 4 http://127.0.0.1:36400/up >/dev/null 2>&1 &&
+               docker exec "$id" php artisan migrate:status --pending=1 --no-ansi >/dev/null 2>&1; then
+              docker exec "$id" grep -Fx "GIT_COMMIT=$GITHUB_SHA" /var/www/html/.git-info
+              echo "Verified AMD64 startup, database migrations and health endpoint." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Image did not pass startup checks within the timeout."
+          exit 1

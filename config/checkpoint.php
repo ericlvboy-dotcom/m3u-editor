@@ -3,6 +3,16 @@
 use Checkpoint\Checks;
 use Composer\InstalledVersions;
 
+// These security updates and the Boost tooling dependency were checked against
+// their release tags and Vet fingerprints during the three-day review window.
+$reviewedRevisions = [
+    'laravel/roster' => 'd95d098cf99f1207d8c1243c350106609deff894',
+    'nette/php-generator' => 'b12e0c7a10124c8695dc5bb5d5714403df62567b',
+    'symfony/error-handler' => 'dd65a93638ad2f6f6fc722e01027eda23d1b94b8',
+    'symfony/mailer' => 'ea806921effd40ebd06303d16c7a237567e61424',
+    'wnx/laravel-backup-restore' => 'da6d92c8ceba91fe7a6c484f2fdb5d0824e133f0',
+];
+
 return [
 
     /*
@@ -57,6 +67,12 @@ return [
     'package_freshness' => [
         'minimum_age_days' => 3,
         'whitelist' => [
+            ...array_keys(array_filter(
+                $reviewedRevisions,
+                static fn (string $revision, string $package): bool => InstalledVersions::isInstalled($package)
+                    && InstalledVersions::getReference($package) === $revision,
+                ARRAY_FILTER_USE_BOTH,
+            )),
             'andreapollastri/checkpoint',
             // Promote the reviewed 9.29.1 security patch (PKSA-kwst-yd6p-pksp) during the freshness window.
             ...(InstalledVersions::isInstalled('league/csv')
