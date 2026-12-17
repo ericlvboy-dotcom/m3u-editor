@@ -46,11 +46,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
+          # Keep the fork's v0.14.6 runtime (a2971a6) on both architectures.
           build-args: |
-            M3U_PROXY_COMMIT=65c318a100b1c0eb5adaf7b748db2cc5372df9bc
-            GIT_BRANCH=${{ github.ref_name }}
-            GIT_COMMIT=${{ github.sha }}
-            GIT_TAG=${{ steps.image.outputs.tag }}
+            RUNTIME_BASE=ghcr.io/ericlvboy-dotcom/m3u-editor@sha256:c05a766da0324634434d4eef27ab49a8b5150074d302582c9d912359ada2efe2
+            REBUILD_BRANCH=${{ github.ref_name }}
+            REBUILD_COMMIT=${{ github.sha }}
+            REBUILD_TAG=${{ steps.image.outputs.tag }}
 
       - name: Verify the registry digest
         env:
@@ -86,6 +87,8 @@ jobs:
             if docker exec "$id" curl -fsS --max-time 4 http://127.0.0.1:36400/up >/dev/null 2>&1 &&
                docker exec "$id" php artisan migrate:status --pending=1 --no-ansi >/dev/null 2>&1; then
               docker exec "$id" grep -Fx "GIT_COMMIT=$GITHUB_SHA" /var/www/html/.git-info
+              sha256sum config/dev.php app/Filament/Resources/MergedPlaylists/Pages/ListMergedPlaylists.php \
+                composer.lock package-lock.json | docker exec -i "$id" sha256sum -c -
               echo "Verified AMD64 startup, database migrations and health endpoint." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

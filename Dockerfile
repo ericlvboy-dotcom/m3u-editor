@@ -12,6 +12,9 @@ ARG M3U_PROXY_REPO=https://github.com/m3ue/m3u-proxy.git
 ARG M3U_PROXY_BRANCH=master
 ARG INSTALL_DEV_DEPENDENCIES=false
 ARG INSTALL_CLAMAV=false
+# An app-only rebuild may supply a digest-pinned editor image with the same
+# system files, PHP, PostgreSQL and proxy instead of reinstalling them.
+ARG RUNTIME_BASE=system_runtime
 
 # Optional: use a local m3u-proxy directory instead of cloning from git.
 # Must be a path relative to the Docker build context.
@@ -165,9 +168,9 @@ RUN echo "@edge https://dl-cdn.alpinelinux.org/alpine/edge/main" >> /etc/apk/rep
     apk del builddeps ffmpeg-dev && rm -rf /var/cache/apk/* /tmp/*
 
 ########################################
-# Stage 4: Runtime image
+# Stage 4: System packages and bundled services
 ########################################
-FROM alpine:3.24.2 AS runtime
+FROM alpine:3.24.2 AS system_runtime
 
 # Labels for image metadata
 LABEL org.opencontainers.image.title="m3u-editor" \
@@ -177,17 +180,9 @@ LABEL org.opencontainers.image.title="m3u-editor" \
 
 WORKDIR /var/www/html
 
-# Re-declare ARGs in this stage so they're available
-ARG GIT_BRANCH
-ARG GIT_COMMIT
-ARG GIT_TAG
 ARG INSTALL_CLAMAV=false
 
-# Set environment variables
-ENV GIT_BRANCH=${GIT_BRANCH} \
-    GIT_COMMIT=${GIT_COMMIT} \
-    GIT_TAG=${GIT_TAG} \
-    WWWGROUP="m3ue" \
+ENV WWWGROUP="m3ue" \
     WWWUSER="m3ue"
 
 # Add Alpine edge repositories and install ALL system packages in a single layer
@@ -339,6 +334,26 @@ RUN if [ -f /opt/m3u-proxy/requirements.txt ]; then \
 COPY --from=comskip_builder /opt/comskip/comskip /usr/local/bin/comskip
 # Copy libargtable2.so* that comskip depends on at runtime (Alpine musl loader)
 COPY --from=comskip_builder /usr/local/lib/libargtable2.so.* /usr/lib/
+
+########################################
+# Stage 5: Editor application
+########################################
+FROM ${RUNTIME_BASE} AS runtime
+WORKDIR /var/www/html
+ARG GIT_BRANCH
+ARG GIT_COMMIT
+ARG GIT_TAG
+# A reused image already has GIT_* environment variables, which take
+# precedence over same-named build arguments.
+ARG REBUILD_BRANCH
+ARG REBUILD_COMMIT
+ARG REBUILD_TAG
+ENV GIT_BRANCH=${REBUILD_BRANCH:-${GIT_BRANCH}} \
+    GIT_COMMIT=${REBUILD_COMMIT:-${GIT_COMMIT}} \
+    GIT_TAG=${REBUILD_TAG:-${GIT_TAG}}
+
+# A reused runtime must not contribute stale dependencies or compiled assets.
+RUN rm -rf /var/www/html/vendor /var/www/html/public/build
 
 # Copy application code (changes more frequently)
 COPY --chown=${WWWUSER}:${WWWGROUP} . /var/www/html
